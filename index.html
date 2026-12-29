@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ht">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#14327A">
+<meta name="description" content="LakayHost: kreye epi modifye sit HTML sou telefòn ou.">
+<title>LakayHost</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#F5F7FC;--card:#fff;--ink:#101A38;--soft:#55607D;--line:#DCE2F0;--blue:#1F48C4;--deep:#14327A;--red:#B4233C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--deep);color:#fff;padding:22px 16px 26px}
+header>div,main{max-width:860px;margin:0 auto}
+h1{margin:0;font-size:1.8rem;letter-spacing:-.02em}
+header p{margin:4px 0 0;color:#D5DEFA}
+main{padding:16px}
+button,.btn{font:inherit;font-weight:600;cursor:pointer;min-height:44px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);display:inline-flex;align-items:center;justify-content:center}
+.main{background:var(--blue);border-color:var(--blue);color:#fff}
+.red{color:var(--red)}
+:focus-visible,.btn:focus-within{outline:3px solid #F2A900;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+input[type=text],input[type=search],input[type=password],textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px}
+.sr{position:absolute;opacity:0;width:1px;height:1px}
+ul{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px}
+li{padding:14px}li+li{border-top:1px solid var(--line)}
+small{display:block;color:var(--soft)}
+textarea{height:52vh;font:14px/1.55 ui-monospace,monospace;tab-size:2}
+.frame{margin:0 auto;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+iframe{display:block;width:100%;height:58vh;border:0}
+details{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600}
+#msg{position:sticky;bottom:10px;background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px;margin-top:14px}
+#msg:empty{display:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div><h1>LakayHost</h1><p>Kreye sit ou sou telefòn ou. Done yo rete sou aparèy ou.</p></div></header>
+<main>
+<section id="home">
+  <div class="row">
+    <button class="main" id="new">Nouvo sit</button>
+    <label class="btn">Enpòte HTML<input class="sr" type="file" id="file" accept=".html,.htm"></label>
+    <button id="install" hidden>Enstale aplikasyon an</button>
+  </div>
+  <input type="search" id="q" placeholder="Chèche yon sit" aria-label="Chèche yon sit">
+  <div class="row"><ul id="list" style="width:100%"></ul></div>
+  <div class="row">
+    <button id="backup">Sove yon kopi tout sit yo</button>
+    <label class="btn">Remete yon kopi<input class="sr" type="file" id="restore" accept=".json"></label>
+  </div>
+  <details><summary>Kijan pou mete yon sit an liy san token</summary>
+    <ol><li>Louvri sit la, peze Telechaje.</li><li>Sou GitHub, kreye yon nouvo repository piblik.</li><li>Upload fichye index.html la.</li><li>Nan Settings, Pages, chwazi main ak /(root), epi Save.</li></ol>
+  </details>
+</section>
+<section id="editor" hidden>
+  <input type="text" id="name" maxlength="60" aria-label="Non sit la">
+  <div class="row">
+    <button id="back">Retounen</button>
+    <button id="see">Wè apèsi</button>
+    <button id="dl">Telechaje</button>
+    <button class="main" id="openpub">Pibliye</button>
+  </div>
+  <form id="pub" hidden>
+    <p>Sit la ap piblik: tout moun ka wè l. Token an pa sove okenn kote.</p>
+    <label>Non itilizatè GitHub<input type="text" id="owner" autocapitalize="off" required></label>
+    <label>Non sit la nan adrès la (san espas)<input type="text" id="repo" autocapitalize="off" pattern="[A-Za-z0-9_-]+" maxlength="60" required></label>
+    <label>Token GitHub<input type="password" id="token" autocomplete="off" required></label>
+    <small><a href="https://github.com/settings/tokens" target="_blank" rel="noopener">Kreye yon token (classic)</a>, koche public_repo, mete yon dat ekspirasyon kout.</small>
+    <div class="row"><button class="main" id="go">Mete sit la an liy</button></div>
+    <p id="result" role="status"></p>
+  </form>
+  <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Kòd HTML"></textarea>
+  <div id="pv" hidden>
+    <div class="row"><button data-w="100%">Laj</button><button data-w="768px">Tablèt</button><button data-w="360px">Telefòn</button></div>
+    <div class="frame" id="frame"><iframe id="view" sandbox="allow-scripts" title="Apèsi sit la"></iframe></div>
+  </div>
+</section>
+<div id="msg" role="status"></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), KEY='lakayhost.v2';
+let sites=[],current=null,canSave=true,timer,prompt_;
+function say(t){clearTimeout(timer);$('msg').textContent=t;timer=setTimeout(()=>$('msg').textContent='',4000)}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const valid=a=>Array.isArray(a)&&a.every(s=>s&&typeof s.name==='string'&&typeof s.html==='string');
+const clean=s=>({id:uid(),name:s.name.slice(0,60),html:s.html,date:Number(s.date)||Date.now(),repo:typeof s.repo==='string'?s.repo:''});
+function save(){
+  if(!canSave){say('Sa pa sove. Telechaje sit la pou kenbe l.');return}
+  try{localStorage.setItem(KEY,JSON.stringify(sites))}
+  catch(e){say('Memwa a plen. Telechaje sit la kounye a.')}
+}
+function load(){
+  try{
+    const old=JSON.parse(localStorage.getItem('lakayhost.v1')||'null');
+    if(old&&old.gh){delete old.gh;localStorage.setItem('lakayhost.v1',JSON.stringify(old))}
+    const now=localStorage.getItem(KEY);
+    if(now){const d=JSON.parse(now);if(!valid(d))throw 0;sites=d.map(s=>({...s,id:s.id||uid()}));return}
+    sites=((old&&old.sites)||[]).filter(s=>!s.demo).map(s=>{
+      let h=s.html||'';
+      if(s.css){const t='<style>'+s.css+'</style>';h=h.includes('</head>')?h.replace('</head>',()=>t+'</head>'):t+h}
+      if(s.js){const t='<script>'+s.js+'<\/script>';h=h.includes('</body>')?h.replace('</body>',()=>t+'</body>'):h+t}
+      return clean({name:s.name||'Sit',html:h,date:s.updatedAt});
+    });
+    if(sites.length)save();
+  }catch(e){canSave=false;say('Pa ka li done yo. Anyen p ap efase ni sove.')}
+}
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e}
+function btn(text,fn,cls){const b=el('button',text,cls);b.onclick=fn;return b}
+function list(){
+  const q=$('q').value.toLowerCase(),found=sites.filter(s=>s.name.toLowerCase().includes(q));
+  $('list').replaceChildren();
+  if(!found.length)$('list').append(el('li',sites.length?'Pa gen sit ki gen non sa a.':'Peze Nouvo sit pou kòmanse.'));
+  for(const s of found){
+    const li=el('li'),r=el('div','','row');
+    r.append(btn('Modifye',()=>open(s),'main'),btn('Fè yon kopi',()=>add(s.name+' (kopi)',s.html,false)),btn('Efase',()=>{
+      if(confirm('Efase « '+s.name+' » nèt?')){sites=sites.filter(x=>x!==s);save();list();say('Sit la efase.')}
+    },'red'));
+    li.append(el('b',s.name),el('small','Modifye '+new Date(s.date).toLocaleDateString('fr-FR')),r);
+    $('list').append(li);
+  }
+}
+function preview(on){$('pv').hidden=!on;$('code').hidden=on;$('see').textContent=on?'Wè kòd la':'Wè apèsi';$('view').srcdoc=on?current.html:''}
+function open(s){current=s;$('pub').hidden=true;$('token').value='';$('result').textContent='';$('repo').value=s.repo||'';$('name').value=s.name;$('code').value=s.html;preview(false);$('home').hidden=true;$('editor').hidden=false;scrollTo(0,0)}
+function add(name,html,go=true){const s=clean({name,html});sites.unshift(s);save();list();if(go)open(s)}
+function download(name,text,type){
+  const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3e4);
+}
+async function pick(e,max){
+  const f=e.target.files[0];e.target.value='';
+  if(!f)return null;
+  if(f.size>max){say('Fichye a twò gwo.');return null}
+  return{name:f.name,text:await f.text()};
+}
+$('new').onclick=()=>add('Nouvo sit','<!doctype html>\n<html lang="ht">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>Sit mwen</title>\n</head>\n<body>\n  <h1>Tit sit mwen</h1>\n</body>\n</html>');
+$('file').onchange=async e=>{const f=await pick(e,2e6);if(f)add(f.name.replace(/\.html?$/i,''),f.text)};
+$('backup').onclick=()=>download('lakayhost-kopi.json',JSON.stringify(sites),'application/json');
+$('restore').onchange=async e=>{
+  const f=await pick(e,8e6);if(!f)return;
+  try{const d=JSON.parse(f.text);if(!valid(d))throw 0;sites=d.map(clean).concat(sites);save();list();say(d.length+' sit ajoute.')}
+  catch(x){say('Fichye sa a pa yon kopi LakayHost.')}
+};
+$('q').oninput=list;
+function edit(){current.name=$('name').value.trim()||'San non';current.html=$('code').value;current.date=Date.now();save()}
+$('name').oninput=$('code').oninput=edit;
+$('see').onclick=()=>preview($('pv').hidden);
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>$('frame').style.maxWidth=b.dataset.w);
+$('back').onclick=()=>{preview(false);$('editor').hidden=true;$('home').hidden=false;list()};
+$('dl').onclick=()=>download('index.html',current.html,'text/html');
+$('openpub').onclick=()=>{$('pub').hidden=!$('pub').hidden;if(!$('pub').hidden)$('pub').scrollIntoView()};
+async function api(path,method,body){
+  const r=await fetch('https://api.github.com'+path,{method:method||'GET',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+$('token').value.trim()},body:body&&JSON.stringify(body)});
+  return{ok:r.ok,status:r.status,data:await r.json().catch(()=>({}))};
+}
+function fail(r){throw new Error(r.status===401?'Token an pa bon oswa li ekspire.':r.status===403?'Token an pa gen dwa sa a.':'GitHub refize (erè '+r.status+'). Eseye ankò.')}
+$('pub').onsubmit=async e=>{
+  e.preventDefault();
+  const site=current,owner=$('owner').value.trim(),name=$('repo').value.trim(),out=$('result');
+  if(!/^[A-Za-z0-9-]+$/.test(owner)){out.textContent='Non itilizatè a pa bon.';return}
+  if(name.toLowerCase()==='lakayhost'){out.textContent='Chwazi yon lòt non: sa a se aplikasyon an.';return}
+  const path='/repos/'+owner+'/'+name;
+  $('go').disabled=true;out.textContent='Ap pibliye…';
+  try{
+    let repo=await api(path);
+    if(repo.status===404){
+      repo=await api('/user/repos','POST',{name,auto_init:true,private:false});
+      if(!repo.ok)fail(repo);
+    }else if(!repo.ok)fail(repo);
+    else if(site.repo!==name&&!confirm('Repository « '+name+' » deja egziste. Ranplase index.html li a?')){out.textContent='Anile.';return}
+    if(repo.data.owner.login.toLowerCase()!==owner.toLowerCase())throw new Error('Non itilizatè a pa koresponn ak token an.');
+    const branch=repo.data.default_branch;
+    const old=await api(path+'/contents/index.html?ref='+encodeURIComponent(branch));
+    if(!old.ok&&old.status!==404)fail(old);
+    const bytes=new TextEncoder().encode(site.html);let bin='';for(const b of bytes)bin+=String.fromCharCode(b);
+    const put=await api(path+'/contents/index.html','PUT',{message:'LakayHost',content:btoa(bin),branch,sha:old.data.sha});
+    if(!put.ok)fail(put);
+    site.repo=name;save();
+    const pages=await api(path+'/pages','POST',{source:{branch,path:'/'}});
+    const a=el('a',pages.ok||pages.status===409?'Louvri sit la (tann 1 a 5 minit)':'Fichye a monte. Aktive Pages: main, /(root)');
+    a.href=pages.ok||pages.status===409?'https://'+owner+'.github.io/'+name+'/':'https://github.com/'+owner+'/'+name+'/settings/pages';
+    a.target='_blank';a.rel='noopener';out.replaceChildren(a);
+    $('token').value='';
+  }catch(x){out.textContent=x instanceof TypeError?'Pa gen koneksyon. Eseye ankò.':x.message}
+  finally{$('go').disabled=false}
+};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt_=e;$('install').hidden=false});
+$('install').onclick=()=>{prompt_.prompt();$('install').hidden=true};
+load();list();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
